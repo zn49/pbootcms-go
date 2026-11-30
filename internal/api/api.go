@@ -29,7 +29,7 @@ var htmlAssetRe = regexp.MustCompile(`(?i)((?:src|href)\s*=\s*)(['"])([^'"]*stat
 // Serve is the open JSON API.
 func Serve(a *app.App, w http.ResponseWriter, r *http.Request) {
 	if a.DB.Conf("api_open") != "1" {
-		write(w, 0, "系统尚未开启API功能，请到后台配置")
+		http.NotFound(w, r)
 		return
 	}
 	_ = r.ParseForm()

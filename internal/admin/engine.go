@@ -158,9 +158,10 @@ func SetSiteDirConst(dir string) { siteDirConst = dir }
 
 func applyConsts(s string) string {
 	s = phpRe.ReplaceAllString(s, "")
-	theme := "/apps/admin/view/default"
+	theme := Path() + "/a"
 	repl := map[string]string{
 		"{APP_THEME_DIR}": theme,
+		"{UEDITOR_DIR}":   Path() + "/e",
 		"{CMSNAME}":       "PbootCMS-Go",
 		"{APP_VERSION}":   "3.2.33",
 		"{RELEASE_TIME}":  "20251120",

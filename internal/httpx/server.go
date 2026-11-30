@@ -41,9 +41,6 @@ func Handler(a *app.App) http.Handler {
 		install.Serve(a, w, r)
 	})
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) { api.Serve(a, w, r) })
-	mux.HandleFunc("/core/extend/ueditor/php/controller.php", func(w http.ResponseWriter, r *http.Request) {
-		admin.UEditor(a, w, r)
-	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if install.Needed(a) {
 			http.Redirect(w, r, "/install", http.StatusFound)
@@ -61,6 +58,7 @@ func Handler(a *app.App) http.Handler {
 }
 
 // serveAdmin matches the current (possibly rotated) admin path dynamically.
+// Static theme/editor assets are only under {admin}/a and {admin}/e (not classic /apps|/core paths).
 func serveAdmin(a *app.App, w http.ResponseWriter, r *http.Request) bool {
 	prefix := admin.Path()
 	p := r.URL.Path
@@ -72,6 +70,24 @@ func serveAdmin(a *app.App, w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	rest := strings.TrimPrefix(p, prefix)
+	if rest == "/a" || strings.HasPrefix(rest, "/a/") {
+		serveBundled(a, w, r, "apps/admin/view/default", strings.TrimPrefix(rest, "/a"))
+		return true
+	}
+	if rest == "/e/ctrl" {
+		admin.UEditor(a, w, r)
+		return true
+	}
+	if rest == "/e" || strings.HasPrefix(rest, "/e/") {
+		sub := strings.TrimPrefix(rest, "/e")
+		// hide legacy php/controller.php layout under the editor tree
+		if strings.HasPrefix(strings.ToLower(sub), "/php/") {
+			http.NotFound(w, r)
+			return true
+		}
+		serveBundled(a, w, r, "core/extend/ueditor", sub)
+		return true
+	}
 	r2 := *r
 	u := *r.URL
 	if rest == "" || rest == "/" {
@@ -82,6 +98,34 @@ func serveAdmin(a *app.App, w http.ResponseWriter, r *http.Request) bool {
 	r2.URL = &u
 	admin.Serve(a, admin.WrapPath(w), &r2)
 	return true
+}
+
+// serveBundled serves a file under site_root/<rootRel>/<urlRel> (GET/HEAD only).
+func serveBundled(a *app.App, w http.ResponseWriter, r *http.Request, rootRel, urlRel string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "method", http.StatusMethodNotAllowed)
+		return
+	}
+	urlRel = path.Clean("/" + urlRel)
+	low := strings.ToLower(urlRel)
+	if strings.HasSuffix(low, ".php") || strings.HasSuffix(low, ".go") || strings.HasSuffix(low, ".env") ||
+		strings.HasSuffix(low, ".sql") || strings.HasSuffix(low, ".db") || strings.HasSuffix(low, ".sqlite") || strings.HasSuffix(low, ".bak") {
+		http.NotFound(w, r)
+		return
+	}
+	full := filepath.Clean(filepath.Join(a.Cfg.SiteRoot, filepath.FromSlash(rootRel), filepath.FromSlash(urlRel)))
+	base := filepath.Clean(filepath.Join(a.Cfg.SiteRoot, filepath.FromSlash(rootRel)))
+	rel, err := filepath.Rel(base, full)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		http.NotFound(w, r)
+		return
+	}
+	st, err := os.Stat(full)
+	if err != nil || st.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeFile(w, r, full)
 }
 
 func securityHeaders(next http.Handler) http.Handler {
@@ -105,10 +149,16 @@ func serveFile(a *app.App, w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	p := path.Clean("/" + r.URL.Path) // URL path: always slash (filepath.Clean breaks Windows)
+	low := strings.ToLower(p)
+	// classic Pboot paths: hard 404 so they do not fall through to the front router
+	if strings.HasPrefix(low, "/apps/admin/") || strings.HasPrefix(low, "/core/extend/ueditor/") ||
+		low == "/core/extend/ueditor/php/controller.php" {
+		http.NotFound(w, r)
+		return true
+	}
 	if !publicAsset(p) {
 		return false
 	}
-	low := strings.ToLower(p)
 	if strings.HasPrefix(low, "/static/backup") || strings.HasSuffix(low, ".sql") || strings.HasSuffix(low, ".db") || strings.HasSuffix(low, ".sqlite") || strings.HasSuffix(low, ".bak") || strings.HasSuffix(low, ".php") || strings.HasSuffix(low, ".go") || strings.HasSuffix(low, ".env") {
 		return false
 	}
@@ -127,8 +177,8 @@ func serveFile(a *app.App, w http.ResponseWriter, r *http.Request) bool {
 }
 
 // publicAsset allowlists files the browser may fetch under site_root.
-// Admin CSS/JS live at /apps/admin/view/; UEditor at /core/extend/ueditor/;
-// theme images/css under /template/ (theme .html is not public).
+// Admin/UEditor assets are only under the rotated admin path (see serveAdmin).
+// Theme images/css under /template/ (theme .html is not public).
 func publicAsset(p string) bool {
 	low := strings.ToLower(p)
 	switch low {
@@ -139,8 +189,6 @@ func publicAsset(p string) bool {
 		"/static/",
 		"/skin/",
 		"/uploads/",
-		"/apps/admin/view/",
-		"/core/extend/ueditor/",
 		"/template/",
 	} {
 		if !strings.HasPrefix(low, pre) {

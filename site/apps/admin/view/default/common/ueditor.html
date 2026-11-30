@@ -1,10 +1,12 @@
-<!-- 引入编辑器文件 -->
-<script type="text/javascript" charset="utf-8" src="{CORE_DIR}/extend/ueditor/ueditor.config.js"></script>
+<!-- 引入编辑器文件（资源挂在后台路径下，避免 /core/extend/ueditor 指纹） -->
+<script>window.UEDITOR_HOME_URL = "{UEDITOR_DIR}/";</script>
+<script type="text/javascript" charset="utf-8" src="{UEDITOR_DIR}/ueditor.config.js"></script>
+<script>window.UEDITOR_CONFIG.serverUrl = "{UEDITOR_DIR}/ctrl";</script>
 {if(!ueditor_catch_remote_enabled())}
 <script>window.UEDITOR_CONFIG.catchRemoteImageEnable = false;</script>
 {/if}
-<script type="text/javascript" charset="utf-8" src="{CORE_DIR}/extend/ueditor/ueditor.all.js"> </script>
-<script type="text/javascript" charset="utf-8" src="{CORE_DIR}/extend/ueditor/lang/zh-cn/zh-cn.js"></script>
+<script type="text/javascript" charset="utf-8" src="{UEDITOR_DIR}/ueditor.all.js"> </script>
+<script type="text/javascript" charset="utf-8" src="{UEDITOR_DIR}/lang/zh-cn/zh-cn.js"></script>
 <script>
 // 全屏会改写编辑区 body 高度，退出时还原，避免短文留下空白滚动区
 UE.plugins['pbootfullscreenheight'] = function () {

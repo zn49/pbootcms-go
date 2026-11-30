@@ -10,14 +10,13 @@ func TestPublicAsset(t *testing.T) {
 		"/skin/css/x.css",
 		"/uploads/1.jpg",
 		"/baidu_verify.txt",
-		"/apps/admin/view/default/css/comm.css",
-		"/apps/admin/view/default/js/comm.js",
-		"/core/extend/ueditor/ueditor.config.js",
 		"/template/default/images/user.png",
 	}
 	deny := []string{
 		"/",
 		"/apps/admin/controller/x",
+		"/apps/admin/view/default/js/comm.js",
+		"/core/extend/ueditor/ueditor.config.js",
 		"/data/.app_salt",
 		"/template/default/html/index.html",
 	}

@@ -24,11 +24,11 @@ var ueditorComment = regexp.MustCompile(`(?s)/\*.*?\*/`)
 //go:embed ueditorcfg/config.json
 var ueditorConfigFallback []byte
 
-// UEditor handles /core/extend/ueditor/php/controller.php (config + uploads).
+// UEditor handles {admin}/e/ctrl (config + uploads). Classic php/controller.php path is not registered.
 func UEditor(a *app.App, w http.ResponseWriter, r *http.Request) {
 	sess := adminSess(a, r)
 	if sess == nil || sess.Values["id"] == "" {
-		ueditorJSON(w, map[string]any{"state": "权限不足，请重新登录"})
+		http.NotFound(w, r)
 		return
 	}
 	action := r.URL.Query().Get("action")

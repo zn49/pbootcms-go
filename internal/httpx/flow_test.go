@@ -580,13 +580,24 @@ func TestSiteFlow(t *testing.T) {
 	} else if rel, _ := arr[0].(string); rel != "" {
 		_ = os.Remove(filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(rel, "/"))))
 	}
-	ue := do(t, adm, http.MethodGet, srv.URL+"/core/extend/ueditor/php/controller.php?action=config", "", nil)
+	legacyUE := do(t, pub, http.MethodGet, srv.URL+"/core/extend/ueditor/php/controller.php?action=config", "", nil)
+	if legacyUE.StatusCode != 404 {
+		t.Fatalf("legacy ueditor path want 404 got %d", legacyUE.StatusCode)
+	}
+	if leak := do(t, pub, http.MethodGet, srv.URL+"/apps/admin/view/default/js/comm.js", "", nil); leak.StatusCode != 404 {
+		t.Fatalf("classic admin js want 404 got %d", leak.StatusCode)
+	}
+	ue := do(t, adm, http.MethodGet, srv.URL+"/admin/e/ctrl?action=config", "", nil)
 	if !strings.Contains(ue.Body, "imageActionName") {
 		t.Fatalf("ueditor config: %s", snippet(ue.Body))
 	}
-	ueList := do(t, adm, http.MethodGet, srv.URL+"/core/extend/ueditor/php/controller.php?action=listimage&start=0&size=5", "", nil)
+	ueList := do(t, adm, http.MethodGet, srv.URL+"/admin/e/ctrl?action=listimage&start=0&size=5", "", nil)
 	if !strings.Contains(ueList.Body, `"state"`) {
 		t.Fatalf("ueditor list: %s", snippet(ueList.Body))
+	}
+	themeJS := do(t, pub, http.MethodGet, srv.URL+"/admin/a/js/comm.js", "", nil)
+	if themeJS.StatusCode != 200 || !strings.Contains(themeJS.Body, "pboot") {
+		t.Fatalf("admin theme under /admin/a: %d %s", themeJS.StatusCode, snippet(themeJS.Body))
 	}
 	badUp := do(t, adm, http.MethodPost, srv.URL+"/admin/Index/upload", "", nil)
 	_ = badUp
